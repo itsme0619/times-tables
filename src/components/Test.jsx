@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { FACTS_PER_TEST, TEST_SECONDS, PRACTICE_AFTER_FAIL } from '../storage';
+import { SUBJECTS } from '../subjects';
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export default function Test({ kid, onResult, onExit }) {
-  const n = kid.level;
-  const facts = Array.from({ length: FACTS_PER_TEST }, (_, i) => i + 1);
+export default function Test({ subjectId, n, onResult, onExit }) {
+  const subject = SUBJECTS[subjectId];
+  const facts = Array.from({ length: FACTS_PER_TEST }, (_, i) => subject.fact(n, i + 1));
+  const title = `${subject.name}: the ${n}s`;
 
   const [started, setStarted] = useState(false);
   const [answers, setAnswers] = useState(() => Array(FACTS_PER_TEST).fill(''));
@@ -18,14 +20,12 @@ export default function Test({ kid, onResult, onExit }) {
   const inputs = useRef([]);
   const submitted = useRef(false);
 
-  // countdown
   useEffect(() => {
     if (!started || result) return;
     const t = setInterval(() => setTimeLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
   }, [started, result]);
 
-  // time's up → auto-submit
   useEffect(() => {
     if (started && !result && timeLeft === 0) submit(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -41,7 +41,7 @@ export default function Test({ kid, onResult, onExit }) {
     const a = answersRef.current;
     const rows = facts.map((f, i) => {
       const given = a[i].trim();
-      return { f, given, correct: given !== '' && Number(given) === n * f };
+      return { ...f, given, correct: given !== '' && Number(given) === f.answer };
     });
     const score = rows.filter((r) => r.correct).length;
     const passed = score === FACTS_PER_TEST;
@@ -79,12 +79,12 @@ export default function Test({ kid, onResult, onExit }) {
     return (
       <div className="card center-card">
         <div className="big-emoji">⏱️</div>
-        <h2>{n}× Test</h2>
+        <h2>{title} — Test</h2>
         <p className="lead">
-          You'll get all 12 of your <b>{n}×</b> facts.<br />
+          You'll get all 12 facts for the <b>{n}s</b>.<br />
           You have <b>2 minutes</b>. You need <b>every one right</b> to earn your scoop!
         </p>
-        <p className="muted">Tip: press Enter to jump to the next question.</p>
+        <p className="muted">Tip: press Enter to jump to the next question. (No charts during the test!)</p>
         <div className="row">
           <button className="btn ghost" onClick={onExit}>Not yet</button>
           <button className="btn primary big" onClick={() => setStarted(true)}>Start the clock!</button>
@@ -103,7 +103,7 @@ export default function Test({ kid, onResult, onExit }) {
         </div>
       )}
 
-      <h2>{n}× Test</h2>
+      <h2>{title} — Test</h2>
 
       {result && (
         <div className={`result-banner ${result.passed ? 'pass' : 'fail'}`}>
@@ -111,15 +111,15 @@ export default function Test({ kid, onResult, onExit }) {
             <>
               <div className="big-emoji">🎉🍦🎉</div>
               <h3>Perfect score! 12 / 12</h3>
-              <p>You mastered your {n}× facts in {fmt(result.timeUsed)}! Time to pick your flavor.</p>
+              <p>You mastered the {n}s in {fmt(result.timeUsed)}! Time to pick your flavor.</p>
               <button className="btn primary big" onClick={onExit}>Pick my scoop!</button>
             </>
           ) : (
             <>
               <h3>{result.score} / 12 {result.timedOut && <span className="muted">(time ran out)</span>}</h3>
               <p>
-                So close! Look at the ones you missed below. Do <b>{PRACTICE_AFTER_FAIL} practice sessions</b> and
-                then you can try the test again.
+                So close! Look at the ones you missed below. Do <b>{PRACTICE_AFTER_FAIL} practice sessions</b> of the {n}s and
+                then you can try this test again.
               </p>
               <button className="btn primary" onClick={onExit}>Go practice</button>
             </>
@@ -131,8 +131,8 @@ export default function Test({ kid, onResult, onExit }) {
         {facts.map((f, i) => {
           const row = result?.rows[i];
           return (
-            <label key={f} className={`test-row ${row ? (row.correct ? 'right' : 'wrong') : ''}`}>
-              <span className="fact">{n} × {f} =</span>
+            <label key={i} className={`test-row ${row ? (row.correct ? 'right' : 'wrong') : ''}`}>
+              <span className="fact">{f.text} =</span>
               <input
                 ref={(el) => (inputs.current[i] = el)}
                 type="text"
@@ -142,11 +142,11 @@ export default function Test({ kid, onResult, onExit }) {
                 disabled={!!result}
                 onChange={(e) => setAnswer(i, e.target.value)}
                 onKeyDown={(e) => onKeyDown(e, i)}
-                aria-label={`${n} times ${f}`}
+                aria-label={f.text}
               />
               {row && (
                 <span className="mark">
-                  {row.correct ? '✓' : <>✗ <span className="fix">{n * f}</span></>}
+                  {row.correct ? '✓' : <>✗ <span className="fix">{f.answer}</span></>}
                 </span>
               )}
             </label>

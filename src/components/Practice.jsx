@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Cone from './Cone';
 import { randomFlavorId } from '../flavors';
 import { shuffle } from '../storage';
+import { SUBJECTS } from '../subjects';
 
 const CHEERS = ['Yum!', 'Sweet!', 'Scoop-tastic!', 'Nailed it!', 'Delicious!', 'Brain freeze… of genius!', 'Sprinkle-rific!', 'You got it!'];
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -12,8 +13,8 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
  * A missed fact shows the right answer, you type it to keep going,
  * and it comes back later in the round. Round ends when all 12 are right.
  */
-export default function Practice({ kid, onComplete, onExit }) {
-  const n = kid.level;
+export default function Practice({ subjectId, n, lockLeft, onComplete, onExit, onOpenChart }) {
+  const subject = SUBJECTS[subjectId];
   const [queue, setQueue] = useState(() => shuffle(Array.from({ length: 12 }, (_, i) => i + 1)));
   const [input, setInput] = useState('');
   const [mode, setMode] = useState('ask'); // ask | right | fix | done
@@ -27,7 +28,8 @@ export default function Practice({ kid, onComplete, onExit }) {
   const completed = useRef(false);
 
   const current = queue[0];
-  const answer = n * current;
+  const fact = subject.fact(n, current ?? 1);
+  const answer = fact.answer;
   const done = 12 - queue.length;
 
   useEffect(() => {
@@ -90,7 +92,7 @@ export default function Practice({ kid, onComplete, onExit }) {
   }
 
   if (mode === 'done') {
-    const left = kid.practiceNeeded;
+    const left = lockLeft;
     return (
       <div className="card center-card">
         <div className="big-emoji">🍨</div>
@@ -99,10 +101,12 @@ export default function Practice({ kid, onComplete, onExit }) {
           You stacked <b>{stack.length}</b> scoops! Best streak: <b>{bestStreak}</b> 🔥
           {misses === 0 && <><br />Zero misses — wow!</>}
         </p>
-        {left > 0 ? (
+        {left === null ? (
+          <p className="pill good">You already earned this scoop — great review! ✓</p>
+        ) : left > 0 ? (
           <p className="pill">{left} more practice {left === 1 ? 'session' : 'sessions'} to unlock the test</p>
         ) : (
-          <p className="pill good">The {n}× test is unlocked! 🔓</p>
+          <p className="pill good">The {n}s test is ready when you are! 🔓</p>
         )}
         <div className="row">
           <button className="btn ghost" onClick={onExit}>Done</button>
@@ -129,7 +133,7 @@ export default function Practice({ kid, onComplete, onExit }) {
   return (
     <div className="card practice">
       <div className="practice-head">
-        <h2>Scoop Stacker · {n}×</h2>
+        <h2>Scoop Stacker · {subject.name} · the {n}s</h2>
         <div className="streak">{streak >= 2 ? `🔥 ${streak}` : ''}</div>
       </div>
       <div className="progress" aria-label={`${done} of 12 done`}>
@@ -140,10 +144,10 @@ export default function Practice({ kid, onComplete, onExit }) {
       <div className="practice-body">
         <form className={`question ${shake ? 'shake' : ''} ${mode}`} onSubmit={check}>
           <div className="q-text">
-            {n} × {current} = {mode === 'fix' && <span className="reveal">{answer}</span>}
+            {fact.text} = {mode === 'fix' && <span className="reveal">{answer}</span>}
           </div>
 
-          {mode === 'fix' && <p className="hint">Oops! {n} × {current} is <b>{answer}</b>. Type it to keep going.</p>}
+          {mode === 'fix' && <p className="hint">Oops! {fact.text} is <b>{answer}</b>. Type it to keep going.</p>}
           {mode === 'right' && <p className="cheer">{cheer}</p>}
 
           <input
@@ -170,6 +174,7 @@ export default function Practice({ kid, onComplete, onExit }) {
 
       <div className="row">
         <button className="btn ghost small" onClick={onExit}>Quit practice</button>
+        <button className="btn ghost small" onClick={onOpenChart}>📊 Peek at the chart</button>
       </div>
     </div>
   );

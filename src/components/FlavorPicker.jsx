@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { FLAVORS } from '../flavors';
 import { MiniScoop } from './Cone';
 
-export default function FlavorPicker({ n, onPick }) {
+export default function FlavorPicker({ title, onPick }) {
   const [choice, setChoice] = useState(null);
   return (
     <div className="flavor-picker">
-      <h3>🎉 You mastered your {n}× facts! Pick a flavor for your scoop:</h3>
+      <h3>🎉 {title} Pick a flavor for your scoop:</h3>
       <div className="flavor-grid">
         {FLAVORS.map((f) => (
           <button

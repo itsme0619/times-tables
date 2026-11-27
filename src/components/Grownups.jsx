@@ -1,7 +1,18 @@
 import { useState } from 'react';
 import { TOTAL_LEVELS } from '../storage';
+import { SUBJECTS, SUBJECT_ORDER } from '../subjects';
 
-export default function Grownups({ kids, firstRun: firstRunProp, onAdd, onRename, onReset, onDelete, onPatch, onSignOut, email, onDone }) {
+function lockedList(k) {
+  const parts = [];
+  for (const id of SUBJECT_ORDER) {
+    for (const [n, left] of Object.entries(k.progress[id].locks || {})) {
+      if (left > 0) parts.push(`${SUBJECTS[id].scoopLabel(Number(n))} (${left} practice${left === 1 ? '' : 's'} left)`);
+    }
+  }
+  return parts.join(', ');
+}
+
+export default function Grownups({ kids, firstRun: firstRunProp, onAdd, onRename, onReset, onDelete, onUnlockAll, onSignOut, email, onDone }) {
   const [firstRun] = useState(firstRunProp); // stay in "welcome" mode until they leave this screen
   const [name, setName] = useState('');
   const [confirm, setConfirm] = useState(null); // { id, action }
@@ -18,8 +29,8 @@ export default function Grownups({ kids, firstRun: firstRunProp, onAdd, onRename
       <h2>{firstRun ? '🍦 Welcome! Add your kids to get started' : 'Grown-ups'}</h2>
       {firstRun && (
         <p className="muted">
-          Each kid starts on the 1× facts. Pass a test with 100% to earn a scoop and move on. Miss any and they
-          need 2 practice sessions before trying again. 12 scoops = real ice cream!
+          Kids pick Addition, Subtraction or Multiplication, then any number (the 1s through the 12s). A perfect test
+          earns a scoop. Miss any and that number's test locks until they practice it twice. 12 scoops on a cone = real ice cream!
         </p>
       )}
 
@@ -31,7 +42,7 @@ export default function Grownups({ kids, firstRun: firstRunProp, onAdd, onRename
       {kids.length > 0 && (
         <table className="kid-table">
           <thead>
-            <tr><th>Name</th><th>Working on</th><th>Scoops</th><th>Practices owed</th><th /></tr>
+            <tr><th>Name</th>{SUBJECT_ORDER.map((id) => <th key={id}>{SUBJECTS[id].emoji} {SUBJECTS[id].name}</th>)}<th>Locked tests</th><th /></tr>
           </thead>
           <tbody>
             {kids.map((k) => (
@@ -39,12 +50,13 @@ export default function Grownups({ kids, firstRun: firstRunProp, onAdd, onRename
                 <td>
                   <input className="text-input slim" defaultValue={k.name} onBlur={(e) => e.target.value.trim() && onRename(k.id, e.target.value.trim())} />
                 </td>
-                <td>{k.level > TOTAL_LEVELS ? 'Done!' : `${k.level}×`}</td>
-                <td>{k.scoops.length}</td>
-                <td>{k.practiceNeeded}</td>
+                {SUBJECT_ORDER.map((id) => (
+                  <td key={id}>{k.progress[id].scoops.length} / {TOTAL_LEVELS}</td>
+                ))}
+                <td>{lockedList(k) || <span className="muted">none</span>}</td>
                 <td className="actions">
-                  {k.practiceNeeded > 0 && (
-                    <button className="btn ghost small" onClick={() => onPatch(k.id, { practiceNeeded: 0 })}>Unlock test</button>
+                  {lockedList(k) && (
+                    <button className="btn ghost small" onClick={() => onUnlockAll(k.id)}>Unlock tests</button>
                   )}
                   {confirm?.id === k.id ? (
                     <>
