@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Cone from './Cone';
 import { randomFlavorId } from '../flavors';
-import { shuffle } from '../storage';
-import { SUBJECTS } from '../subjects';
 
 const CHEERS = ['Yum!', 'Sweet!', 'Scoop-tastic!', 'Nailed it!', 'Delicious!', 'Brain freeze… of genius!', 'Sprinkle-rific!', 'You got it!'];
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -11,11 +9,14 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
  * Practice game: "Scoop Stacker"
  * One fact at a time. Each right answer stacks a scoop on your practice cone.
  * A missed fact shows the right answer, you type it to keep going,
- * and it comes back later in the round. Round ends when all 12 are right.
+ * and it comes back later in the round. Round ends when every fact is right.
+ *
+ * makeFacts: () => [{ text, answer }] (already shuffled)
+ * status: 'earned' | number of practices still needed to unlock the test (0 = unlocked)
  */
-export default function Practice({ subjectId, n, lockLeft, onComplete, onExit, onOpenChart }) {
-  const subject = SUBJECTS[subjectId];
-  const [queue, setQueue] = useState(() => shuffle(Array.from({ length: 12 }, (_, i) => i + 1)));
+export default function Practice({ title, makeFacts, status, onComplete, onExit, onOpenChart }) {
+  const [queue, setQueue] = useState(makeFacts);
+  const [total, setTotal] = useState(queue.length);
   const [input, setInput] = useState('');
   const [mode, setMode] = useState('ask'); // ask | right | fix | done
   const [stack, setStack] = useState([]);
@@ -27,14 +28,13 @@ export default function Practice({ subjectId, n, lockLeft, onComplete, onExit, o
   const inputRef = useRef(null);
   const completed = useRef(false);
 
-  const current = queue[0];
-  const fact = subject.fact(n, current ?? 1);
+  const fact = queue[0] || { text: '', answer: 0 };
   const answer = fact.answer;
-  const done = 12 - queue.length;
+  const done = total - queue.length;
 
   useEffect(() => {
     inputRef.current?.focus();
-  }, [mode, current]);
+  }, [mode, fact]);
 
   useEffect(() => {
     if (mode === 'done' && !completed.current) {
@@ -91,8 +91,20 @@ export default function Practice({ subjectId, n, lockLeft, onComplete, onExit, o
     setTimeout(() => setShake(false), 450);
   }
 
+  function restart() {
+    const q = makeFacts();
+    completed.current = false;
+    setQueue(q);
+    setTotal(q.length);
+    setStack([]);
+    setStreak(0);
+    setBestStreak(0);
+    setMisses(0);
+    setInput('');
+    setMode('ask');
+  }
+
   if (mode === 'done') {
-    const left = lockLeft;
     return (
       <div className="card center-card">
         <div className="big-emoji">🍨</div>
@@ -101,30 +113,16 @@ export default function Practice({ subjectId, n, lockLeft, onComplete, onExit, o
           You stacked <b>{stack.length}</b> scoops! Best streak: <b>{bestStreak}</b> 🔥
           {misses === 0 && <><br />Zero misses — wow!</>}
         </p>
-        {left === null ? (
-          <p className="pill good">You already earned this scoop — great review! ✓</p>
-        ) : left > 0 ? (
-          <p className="pill">{left} more practice {left === 1 ? 'session' : 'sessions'} to unlock the test</p>
+        {status === 'earned' ? (
+          <p className="pill good">You already earned this one — great review! ✓</p>
+        ) : status > 0 ? (
+          <p className="pill">{status} more practice {status === 1 ? 'session' : 'sessions'} to unlock the test</p>
         ) : (
-          <p className="pill good">The {n}s test is ready when you are! 🔓</p>
+          <p className="pill good">The test is ready when you are! 🔓</p>
         )}
         <div className="row">
           <button className="btn ghost" onClick={onExit}>Done</button>
-          <button
-            className="btn primary"
-            onClick={() => {
-              completed.current = false;
-              setQueue(shuffle(Array.from({ length: 12 }, (_, i) => i + 1)));
-              setStack([]);
-              setStreak(0);
-              setBestStreak(0);
-              setMisses(0);
-              setInput('');
-              setMode('ask');
-            }}
-          >
-            Practice again
-          </button>
+          <button className="btn primary" onClick={restart}>Practice again</button>
         </div>
       </div>
     );
@@ -133,12 +131,12 @@ export default function Practice({ subjectId, n, lockLeft, onComplete, onExit, o
   return (
     <div className="card practice">
       <div className="practice-head">
-        <h2>Scoop Stacker · {subject.name} · the {n}s</h2>
+        <h2>Scoop Stacker · {title}</h2>
         <div className="streak">{streak >= 2 ? `🔥 ${streak}` : ''}</div>
       </div>
-      <div className="progress" aria-label={`${done} of 12 done`}>
-        <div className="progress-fill" style={{ width: `${(done / 12) * 100}%` }} />
-        <span>{done} / 12</span>
+      <div className="progress" aria-label={`${done} of ${total} done`}>
+        <div className="progress-fill" style={{ width: `${(done / total) * 100}%` }} />
+        <span>{done} / {total}</span>
       </div>
 
       <div className="practice-body">

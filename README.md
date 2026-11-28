@@ -9,9 +9,11 @@ Get all 12 scoops on a cone → real ice cream!
   Each subject shows its own cone and progress, like "(50% complete — let's keep working!)".
 - Inside a subject, pick **any number** (the 1s through the 12s) in any order.
   - Addition 3s: 3 + 1 … 3 + 12 · Subtraction 3s: 4 − 3 … 15 − 3 · Multiplication 3s: 3 × 1 … 3 × 12
-- **Test:** all 12 facts for that number in order, a **2-minute** timer, and answers marked only after it's submitted.
+- **Test:** all 12 facts for that number in **random order**, a **2-minute** timer, and answers marked only after it's submitted.
   - **12/12:** pick a flavor and a scoop goes on that subject's cone.
-  - **Anything less:** that number's test locks until the kid does **2 practice sessions** of it. Other numbers stay open.
+  - **A miss:** try again right away. A **2nd miss in a row** locks that test until the kid does **1 practice session**. Other numbers stay open.
+- **Final Test:** unlocks after all 12 scoops. It has **12 mixed facts** (one random fact from each number), with **1 minute** on the clock.
+  The same retry/lock rule applies, using "Mixed practice". Passing with 100% earns a **topping** (sprinkles, M&M's, hot fudge, caramel, whipped cream, cherry, cookie crumbles or gummy bears) and makes the subject **100% complete**.
 - **Practice ("Scoop Stacker"):** one fact at a time. Missed facts come back later in the round.
 - **Charts** (📊 at the top, on each subject, and in practice; hidden during tests):
   - **List view:** a colorful card for each number. Sort options: *By number*, *Doubles* (3 + 3, 3 × 3, 6 − 3) and *Same answer*.
@@ -66,7 +68,8 @@ src/
     Cone.jsx            the SVG cone and scoops
     KidPicker.jsx       "Who's scooping today?"
     KidSubjects.jsx     choose Addition / Subtraction / Multiplication (with % complete)
-    SubjectHome.jsx     a subject's cone + pick any number → Practice / Test
+    SubjectHome.jsx     a subject's cone + Final Test + pick any number → Practice / Test
+    ToppingPicker.jsx   choose a topping after the Final Test
     NumberChart.jsx     study charts: list + chart views, highlighting, sorting
     Test.jsx            timed test
     Practice.jsx        Scoop Stacker game
@@ -74,4 +77,4 @@ src/
     Grownups.jsx        parent settings
 ```
 
-Settings you can change are at the top of `src/storage.js`: `TEST_SECONDS`, `PRACTICE_AFTER_FAIL`, `TOTAL_LEVELS`.
+Settings you can change are at the top of `src/storage.js`: `TEST_SECONDS`, `FAILS_TO_LOCK`, `PRACTICE_AFTER_FAIL`, `FINAL_PER_NUMBER`, `FINAL_TEST_SECONDS`.

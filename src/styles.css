@@ -303,3 +303,30 @@ p { margin: .4em 0; }
 .cell.dbl { outline: 3px dashed #7a5fd0; outline-offset: -3px; }
 .sub-grid .cell { width: 38px; font-size: 1.05rem; }
 .sub-grid th { min-width: 34px; font-size: 1.05rem; }
+.center-row { justify-content: center; }
+
+/* ---------- final test + toppings ---------- */
+.final-panel { background: #fff; border-radius: 24px; padding: 16px 20px; margin: 14px 0 18px; border: 3px dashed #e6d3de; }
+.final-panel.ready { border: 3px solid #ffd43b; background: linear-gradient(160deg, #fffbe6, #fff); box-shadow: 0 8px 24px rgba(242,183,5,.18); }
+.final-title { font-size: 1.4rem; font-weight: 800; }
+.final-title .muted { font-size: 1rem; font-weight: 600; }
+.final-panel .choice-grid { margin-top: 12px; }
+.final-panel .choice { padding: 18px 14px; }
+.topping-pop { animation: pop .5s; transform-box: fill-box; transform-origin: center; }
+
+/* ---------- cone sizing: pinned on big screens, scrolls away on phones ---------- */
+.home-cone { max-height: 70vh; }
+@media (max-width: 760px) {
+  .cone-wrap { position: static; }
+  .home-cone { height: 220px; width: auto; max-height: none; }
+  .kid-home { gap: 12px; }
+  .subject-head h2 { font-size: 1.8rem; }
+  .title { font-size: 1.9rem; }
+  .card { padding: 18px; }
+  .topbar { flex-wrap: wrap; }
+  .topbar-right { flex-wrap: wrap; }
+  .choice-title { font-size: 1.5rem; }
+  .test-row { font-size: 1.35rem; }
+  .test-row .fact { min-width: 120px; }
+  .test-row input { width: 76px; font-size: 1.35rem; }
+}

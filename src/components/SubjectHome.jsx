@@ -1,32 +1,54 @@
 import { useState } from 'react';
-import Cone from './Cone';
+import Cone, { MiniScoop } from './Cone';
 import FlavorPicker from './FlavorPicker';
+import ToppingPicker from './ToppingPicker';
 import { coneScoops } from './KidSubjects';
-import { MiniScoop } from './Cone';
 import { SUBJECTS, NUMBERS } from '../subjects';
-import { PRACTICE_AFTER_FAIL, TOTAL_LEVELS, passedSet, lockLeft, progressMessage } from '../storage';
+import { TOPPINGS_BY_ID } from '../toppings';
+import {
+  TOTAL_LEVELS, FINAL, FINAL_TEST_SECONDS, FINAL_PER_NUMBER, TEST_SECONDS,
+  passedSet, lockLeft, failsSoFar, progressMessage, allScoops, isComplete,
+} from '../storage';
 
-export default function SubjectHome({ subjectId, subj, kidName, justAdded, onPractice, onTest, onPickFlavor, onOpenChart }) {
+function TestButton({ locked, earned, earnedText, sub, onClick, label = 'Take the test' }) {
+  return (
+    <button className="choice test-choice" onClick={onClick} disabled={!!locked || earned}>
+      <span className="choice-emoji">{earned ? '✅' : locked ? '🔒' : '⏱️'}</span>
+      <span className="choice-title">{label}</span>
+      <span className="choice-sub">{earned ? earnedText : locked ? 'Locked — do 1 practice to unlock' : sub}</span>
+    </button>
+  );
+}
+
+export default function SubjectHome({ subjectId, subj, kidName, justAdded, onPractice, onTest, onPickFlavor, onPickTopping, onOpenChart }) {
   const s = SUBJECTS[subjectId];
   const [chosen, setChosen] = useState(null);
   const passed = passedSet(subj);
   const flavorOf = Object.fromEntries(subj.scoops.map((x) => [x.n, x.flavor]));
-  const allDone = subj.scoops.length >= TOTAL_LEVELS;
+  const twelve = allScoops(subj);
+  const complete = isComplete(subj);
+  const finalCount = FINAL_PER_NUMBER * 12;
 
-  const locked = chosen ? lockLeft(subj, chosen) : 0;
-  const chosenPassed = chosen && passed.has(chosen);
+  const tileStatus = (n) => {
+    if (passed.has(n)) return '✓ Earned';
+    if (lockLeft(subj, n)) return '🔒 Practice';
+    if (failsSoFar(subj, n)) return '↻ Try again';
+    return ' ';
+  };
 
   return (
     <div className="kid-home" style={{ '--c': s.color, '--cs': s.shadow }}>
       <div className="cone-wrap">
         <Cone
+          className="home-cone"
           scoops={coneScoops(subjectId, subj)}
-          next={!allDone && !subj.pending ? '?' : null}
-          cherry={allDone}
+          next={!twelve && !subj.pending ? '?' : null}
+          topping={subj.topping}
           animateLast={justAdded}
-          style={{ maxHeight: '70vh' }}
         />
-        <p className="scoop-count">{subj.scoops.length} / {TOTAL_LEVELS} scoops</p>
+        <p className="scoop-count">
+          {subj.scoops.length} / {TOTAL_LEVELS} scoops{complete && ` + ${TOPPINGS_BY_ID[subj.topping]?.name}`}
+        </p>
         <p className="muted center">({progressMessage(subj, s.name)})</p>
       </div>
 
@@ -38,15 +60,46 @@ export default function SubjectHome({ subjectId, subj, kidName, justAdded, onPra
 
         {subj.pending ? (
           <FlavorPicker title={`You mastered the ${subj.pending}s in ${s.name.toLowerCase()}, ${kidName}!`} onPick={onPickFlavor} />
+        ) : subj.pendingTopping ? (
+          <ToppingPicker title={`You passed the ${s.name} Final Test, ${kidName}!`} onPick={onPickTopping} />
         ) : (
           <>
-            {allDone && (
+            {complete && (
               <div className="card center-card celebrate">
-                <div className="big-emoji">🏆🍦🍒</div>
-                <h3>ALL 12 {s.name.toUpperCase()} SCOOPS!</h3>
-                <p className="lead">Go claim your REAL ice cream! You can still practice any number below.</p>
+                <div className="big-emoji">🏆🍦</div>
+                <h3>{s.name.toUpperCase()} COMPLETE!</h3>
+                <p className="lead">All 12 scoops and the Final Test — go claim your REAL ice cream! You can still practice anything below.</p>
               </div>
             )}
+
+            {/* Final Test */}
+            <div className={`final-panel ${twelve ? 'ready' : ''}`}>
+              <div className="final-title">
+                ⭐ Final Test
+                <span className="muted">
+                  {twelve
+                    ? ` — ${finalCount} mixed facts from all 12 numbers · ${FINAL_TEST_SECONDS / 60} minute · 100% to win a topping`
+                    : ` — unlocks when you've earned all 12 scoops (${subj.scoops.length}/12)`}
+                </span>
+              </div>
+              {twelve && (
+                <div className="choice-grid">
+                  <button className="choice practice-choice" onClick={() => onPractice(FINAL)}>
+                    <span className="choice-emoji">🎲</span>
+                    <span className="choice-title">Mixed practice</span>
+                    <span className="choice-sub">Facts from every number</span>
+                  </button>
+                  <TestButton
+                    label="Take the Final Test"
+                    locked={lockLeft(subj, FINAL)}
+                    earned={complete}
+                    earnedText="Done! You earned your topping 🏆"
+                    sub={failsSoFar(subj, FINAL) ? 'Try again — you’ve got this!' : `${finalCount} facts · ${FINAL_TEST_SECONDS / 60} minute`}
+                    onClick={() => onTest(FINAL)}
+                  />
+                </div>
+              )}
+            </div>
 
             <p className="lead">Pick a number to work on — any one you like!</p>
             <div className="number-grid">
@@ -62,7 +115,7 @@ export default function SubjectHome({ subjectId, subj, kidName, justAdded, onPra
                   >
                     {isPassed && <span className="tile-scoop"><MiniScoop flavorId={flavorOf[n]} size={34} /></span>}
                     <span className="num">{n}s</span>
-                    <span className="tile-status">{isPassed ? '✓ Earned' : lock ? `🔒 ${PRACTICE_AFTER_FAIL - lock}/${PRACTICE_AFTER_FAIL}` : ' '}</span>
+                    <span className="tile-status">{tileStatus(n)}</span>
                   </button>
                 );
               })}
@@ -79,24 +132,13 @@ export default function SubjectHome({ subjectId, subj, kidName, justAdded, onPra
                     <span className="choice-title">Practice</span>
                     <span className="choice-sub">Play Scoop Stacker</span>
                   </button>
-                  <button className="choice test-choice" onClick={() => onTest(chosen)} disabled={!!locked || chosenPassed}>
-                    <span className="choice-emoji">{chosenPassed ? '✅' : locked ? '🔒' : '⏱️'}</span>
-                    <span className="choice-title">Take the test</span>
-                    <span className="choice-sub">
-                      {chosenPassed
-                        ? 'You already earned this scoop!'
-                        : locked
-                        ? `Practice the ${chosen}s ${locked} more ${locked === 1 ? 'time' : 'times'} to unlock`
-                        : '12 facts · 2 minutes · 100% to win'}
-                    </span>
-                    {!!locked && (
-                      <span className="lock-dots">
-                        {Array.from({ length: PRACTICE_AFTER_FAIL }, (_, i) => (
-                          <span key={i} className={`dot ${i < PRACTICE_AFTER_FAIL - locked ? 'on' : ''}`} />
-                        ))}
-                      </span>
-                    )}
-                  </button>
+                  <TestButton
+                    locked={lockLeft(subj, chosen)}
+                    earned={passed.has(chosen)}
+                    earnedText="You already earned this scoop!"
+                    sub={failsSoFar(subj, chosen) ? 'Try again — you’ve got this!' : `12 facts · ${TEST_SECONDS / 60} minutes · 100% to win`}
+                    onClick={() => onTest(chosen)}
+                  />
                 </div>
               </div>
             )}

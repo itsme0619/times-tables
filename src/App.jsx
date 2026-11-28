@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { auth, db, configured } from './firebase';
-import { newKid, normalizeKid, emptySubject, PRACTICE_AFTER_FAIL, takeOldLocalKids, clearOldLocalKids, lockLeft, passedSet } from './storage';
-import { SUBJECTS, SUBJECT_ORDER } from './subjects';
+import {
+  newKid, normalizeKid, takeOldLocalKids, clearOldLocalKids, lockLeft, passedSet, isComplete,
+  FAILS_TO_LOCK, PRACTICE_AFTER_FAIL, FINAL, FINAL_PER_NUMBER, FINAL_TEST_SECONDS, TEST_SECONDS,
+} from './storage';
+import { SUBJECTS, SUBJECT_ORDER, numberFacts, finalFacts, mixedFacts } from './subjects';
 import Login from './components/Login';
 import KidPicker from './components/KidPicker';
 import KidSubjects from './components/KidSubjects';
@@ -19,7 +22,8 @@ export default function App() {
   const [view, setView] = useState('pick'); // pick | subjects | subject | test | practice | grownups
   const [kidId, setKidId] = useState(null);
   const [subjectId, setSubjectId] = useState(null);
-  const [number, setNumber] = useState(null);
+  const [number, setNumber] = useState(null); // 1–12, or FINAL for the Final Test
+  const [attempt, setAttempt] = useState(0); // bump to restart a test
   const [chart, setChart] = useState(null); // subject id of the open chart, or null
   const [justAdded, setJustAdded] = useState(false);
   const [error, setError] = useState('');
@@ -72,6 +76,11 @@ export default function App() {
     );
   }, [user]);
 
+  // Start each new screen at the top of the page.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view, subjectId, kidId, attempt]);
+
   // Never show a chart during a test.
   useEffect(() => {
     if (view === 'test') setChart(null);
@@ -94,21 +103,36 @@ export default function App() {
 
   // ---- kid actions ----
   function handleTestResult(passed) {
-    const n = number;
-    updateSubject(kidId, subjectId, (p) =>
-      passed ? { ...p, pending: n } : { ...p, locks: { ...p.locks, [String(n)]: PRACTICE_AFTER_FAIL } }
-    );
+    const key = String(number);
+    updateSubject(kidId, subjectId, (p) => {
+      const fails = { ...p.fails };
+      const locks = { ...p.locks };
+      if (passed) {
+        delete fails[key];
+        delete locks[key];
+        return number === FINAL ? { ...p, fails, locks, pendingTopping: true } : { ...p, fails, locks, pending: number };
+      }
+      // 1st miss: try again right away. 2nd miss in a row: locked until 1 practice.
+      fails[key] = (fails[key] || 0) + 1;
+      if (fails[key] >= FAILS_TO_LOCK) {
+        locks[key] = PRACTICE_AFTER_FAIL;
+        delete fails[key];
+      }
+      return { ...p, fails, locks };
+    });
   }
 
   const handlePracticeDone = useCallback(() => {
     const n = String(number);
     updateSubject(kidId, subjectId, (p) => {
       const locks = { ...p.locks };
+      const fails = { ...p.fails };
       if (locks[n]) {
         locks[n] = locks[n] - 1;
         if (locks[n] <= 0) delete locks[n];
       }
-      return { ...p, locks };
+      delete fails[n]; // practicing gives a fresh start
+      return { ...p, locks, fails };
     });
   }, [kidId, subjectId, number, updateSubject]);
 
@@ -118,10 +142,18 @@ export default function App() {
       const locks = { ...p.locks };
       delete locks[String(p.pending)];
       const scoops = p.scoops.some((x) => x.n === p.pending) ? p.scoops : [...p.scoops, { n: p.pending, flavor }];
-      return { scoops, locks, pending: null };
+      return { ...p, scoops, locks, pending: null };
     });
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1500);
+  }
+
+  function handlePickTopping(topping) {
+    updateSubject(kidId, subjectId, (p) => {
+      const locks = { ...p.locks };
+      delete locks[FINAL];
+      return { ...p, locks, topping, pendingTopping: false };
+    });
   }
 
   // ---- grown-up actions ----
@@ -129,7 +161,7 @@ export default function App() {
   const renameKid = (id, name) => save(updateDoc(doc(kidsCol, id), { name }));
   const resetKid = (id) => save(updateDoc(doc(kidsCol, id), { progress: newKid('').progress }));
   const deleteKid = (id) => save(deleteDoc(doc(kidsCol, id)));
-  const unlockAll = (id) => SUBJECT_ORDER.forEach((sid) => updateSubject(id, sid, (p) => ({ ...p, locks: {} })));
+  const unlockAll = (id) => SUBJECT_ORDER.forEach((sid) => updateSubject(id, sid, (p) => ({ ...p, locks: {}, fails: {} })));
 
   const backToSubject = () => setView(kid && subjectId ? 'subject' : 'pick');
   const openChart = (sid) => setChart(sid || subjectId || 'mul');
@@ -176,18 +208,33 @@ export default function App() {
         onPractice={(n) => { setNumber(n); setView('practice'); }}
         onTest={(n) => { setNumber(n); setView('test'); }}
         onPickFlavor={handlePickFlavor}
+        onPickTopping={handlePickTopping}
         onOpenChart={() => openChart(subjectId)}
       />
     );
   } else if (view === 'test' && kid && subj) {
-    body = <Test key={`${kid.id}-${subjectId}-${number}`} subjectId={subjectId} n={number} onResult={handleTestResult} onExit={backToSubject} />;
+    const isFinal = number === FINAL;
+    body = (
+      <Test
+        key={`${kid.id}-${subjectId}-${number}-${attempt}`}
+        title={isFinal ? `${SUBJECTS[subjectId].name} Final Test` : `${SUBJECTS[subjectId].name}: the ${number}s`}
+        makeFacts={() => (isFinal ? finalFacts(subjectId, FINAL_PER_NUMBER) : numberFacts(subjectId, number))}
+        seconds={isFinal ? FINAL_TEST_SECONDS : TEST_SECONDS}
+        isFinal={isFinal}
+        failsBefore={subj.fails[String(number)] || 0}
+        onResult={handleTestResult}
+        onRetry={() => setAttempt((a) => a + 1)}
+        onPractice={() => setView('practice')}
+        onExit={backToSubject}
+      />
+    );
   } else if (view === 'practice' && kid && subj) {
     body = (
       <Practice
         key={`${kid.id}-${subjectId}-${number}`}
-        subjectId={subjectId}
-        n={number}
-        lockLeft={passedSet(subj).has(number) ? null : lockLeft(subj, number)}
+        title={number === FINAL ? `${SUBJECTS[subjectId].name} · mixed review` : `${SUBJECTS[subjectId].name} · the ${number}s`}
+        makeFacts={() => (number === FINAL ? mixedFacts(subjectId) : numberFacts(subjectId, number))}
+        status={(number === FINAL ? isComplete(subj) : passedSet(subj).has(number)) ? 'earned' : lockLeft(subj, number)}
         onComplete={handlePracticeDone}
         onExit={backToSubject}
         onOpenChart={() => openChart(subjectId)}

@@ -58,3 +58,27 @@ export const NUMBER_INK = [
   '#6a4fc4', '#d9534f', '#2a9c72', '#7a5fd0', '#3aa05a', '#2a9c72',
   '#b8459b', '#e08a00', '#2a9c72', '#e0603a', '#2f86c9', '#b88a00',
 ];
+
+export function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const mk = (subjectId, n, i) => ({ n, i, key: `${n}-${i}`, ...SUBJECTS[subjectId].fact(n, i) });
+
+// One number's 12 facts, in random order (used for tests and practice).
+export const numberFacts = (subjectId, n) => shuffle(NUMBERS.map((i) => mk(subjectId, n, i)));
+
+// Final Test: `perNumber` different random facts from EVERY number, all mixed together.
+export function finalFacts(subjectId, perNumber = 2) {
+  const out = [];
+  for (const n of NUMBERS) shuffle(NUMBERS).slice(0, perNumber).forEach((i) => out.push(mk(subjectId, n, i)));
+  return shuffle(out);
+}
+
+// Mixed practice for the Final Test: one random fact from each number (12 total).
+export const mixedFacts = (subjectId) => finalFacts(subjectId, 1);

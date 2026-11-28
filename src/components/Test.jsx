@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { FACTS_PER_TEST, TEST_SECONDS, PRACTICE_AFTER_FAIL } from '../storage';
-import { SUBJECTS } from '../subjects';
+import { FAILS_TO_LOCK } from '../storage';
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export default function Test({ subjectId, n, onResult, onExit }) {
-  const subject = SUBJECTS[subjectId];
-  const facts = Array.from({ length: FACTS_PER_TEST }, (_, i) => subject.fact(n, i + 1));
-  const title = `${subject.name}: the ${n}s`;
+/**
+ * makeFacts: () => [{ text, answer }] — already shuffled into random order
+ * isFinal: the subject's Final Test (passing earns a topping instead of a scoop)
+ */
+export default function Test({ title, makeFacts, seconds, isFinal, failsBefore = 0, onResult, onRetry, onPractice, onExit }) {
+  const [facts] = useState(makeFacts);
+  const [failsAtStart] = useState(failsBefore); // saving the result changes the prop, so remember it
+  const COUNT = facts.length;
+  const TEST_SECONDS = seconds;
 
   const [started, setStarted] = useState(false);
-  const [answers, setAnswers] = useState(() => Array(FACTS_PER_TEST).fill(''));
+  const [answers, setAnswers] = useState(() => Array(COUNT).fill(''));
   const [timeLeft, setTimeLeft] = useState(TEST_SECONDS);
   const [result, setResult] = useState(null);
   const [confirmBlank, setConfirmBlank] = useState(false);
@@ -44,7 +48,7 @@ export default function Test({ subjectId, n, onResult, onExit }) {
       return { ...f, given, correct: given !== '' && Number(given) === f.answer };
     });
     const score = rows.filter((r) => r.correct).length;
-    const passed = score === FACTS_PER_TEST;
+    const passed = score === COUNT;
     setResult({ rows, score, passed, timedOut, timeUsed: TEST_SECONDS - timeLeft });
     onResult(passed, score);
   }
@@ -67,7 +71,7 @@ export default function Test({ subjectId, n, onResult, onExit }) {
   function onKeyDown(e, i) {
     if (e.key === 'Enter' || e.key === 'ArrowDown') {
       e.preventDefault();
-      if (i < FACTS_PER_TEST - 1) inputs.current[i + 1]?.focus();
+      if (i < COUNT - 1) inputs.current[i + 1]?.focus();
       else handleSubmitClick();
     } else if (e.key === 'ArrowUp' && i > 0) {
       e.preventDefault();
@@ -81,8 +85,17 @@ export default function Test({ subjectId, n, onResult, onExit }) {
         <div className="big-emoji">⏱️</div>
         <h2>{title} — Test</h2>
         <p className="lead">
-          You'll get all 12 facts for the <b>{n}s</b>.<br />
-          You have <b>2 minutes</b>. You need <b>every one right</b> to earn your scoop!
+          {isFinal ? (
+            <>
+              <b>{COUNT} facts</b> mixed up from <b>all 12 numbers</b>!<br />
+              You have <b>{TEST_SECONDS / 60} minutes</b>. Get <b>every one right</b> to finish this subject and earn a topping!
+            </>
+          ) : (
+            <>
+              All 12 facts, mixed up in a surprise order.<br />
+              You have <b>{TEST_SECONDS / 60} minutes</b>. You need <b>every one right</b> to earn your scoop!
+            </>
+          )}
         </p>
         <p className="muted">Tip: press Enter to jump to the next question. (No charts during the test!)</p>
         <div className="row">
@@ -110,18 +123,35 @@ export default function Test({ subjectId, n, onResult, onExit }) {
           {result.passed ? (
             <>
               <div className="big-emoji">🎉🍦🎉</div>
-              <h3>Perfect score! 12 / 12</h3>
-              <p>You mastered the {n}s in {fmt(result.timeUsed)}! Time to pick your flavor.</p>
-              <button className="btn primary big" onClick={onExit}>Pick my scoop!</button>
+              <h3>Perfect score! {COUNT} / {COUNT}</h3>
+              <p>
+                {isFinal ? 'You passed the Final Test' : 'You mastered these facts'} in {fmt(result.timeUsed)}!{' '}
+                {isFinal ? 'Time to pick your topping!' : 'Time to pick your flavor.'}
+              </p>
+              <button className="btn primary big" onClick={onExit}>{isFinal ? 'Pick my topping!' : 'Pick my scoop!'}</button>
             </>
           ) : (
             <>
-              <h3>{result.score} / 12 {result.timedOut && <span className="muted">(time ran out)</span>}</h3>
-              <p>
-                So close! Look at the ones you missed below. Do <b>{PRACTICE_AFTER_FAIL} practice sessions</b> of the {n}s and
-                then you can try this test again.
-              </p>
-              <button className="btn primary" onClick={onExit}>Go practice</button>
+              <h3>{result.score} / {COUNT} {result.timedOut && <span className="muted">(time ran out)</span>}</h3>
+              {failsAtStart + 1 >= FAILS_TO_LOCK ? (
+                <>
+                  <p>
+                    So close! That's {FAILS_TO_LOCK} tries in a row, so this test is locked until you do <b>1 {isFinal ? 'mixed practice' : 'practice'} session</b>.
+                    Look at the ones you missed below first.
+                  </p>
+                  <div className="row center-row">
+                    <button className="btn primary" onClick={onPractice}>Go practice</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p>So close! Look at the ones you missed below. You can try again right now, or practice first.</p>
+                  <div className="row center-row">
+                    <button className="btn ghost" onClick={onPractice}>Practice first</button>
+                    <button className="btn primary" onClick={onRetry}>Try again</button>
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>

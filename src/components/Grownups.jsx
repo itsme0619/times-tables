@@ -6,7 +6,7 @@ function lockedList(k) {
   const parts = [];
   for (const id of SUBJECT_ORDER) {
     for (const [n, left] of Object.entries(k.progress[id].locks || {})) {
-      if (left > 0) parts.push(`${SUBJECTS[id].scoopLabel(Number(n))} (${left} practice${left === 1 ? '' : 's'} left)`);
+      if (left > 0) parts.push(`${n === 'final' ? `${SUBJECTS[id].name} Final` : SUBJECTS[id].scoopLabel(Number(n))} (needs practice)`);
     }
   }
   return parts.join(', ');
@@ -30,7 +30,8 @@ export default function Grownups({ kids, firstRun: firstRunProp, onAdd, onRename
       {firstRun && (
         <p className="muted">
           Kids pick Addition, Subtraction or Multiplication, then any number (the 1s through the 12s). A perfect test
-          earns a scoop. Miss any and that number's test locks until they practice it twice. 12 scoops on a cone = real ice cream!
+          earns a scoop. Miss any and they can retry right away; a 2nd miss in a row locks that test until they practice once.
+          After all 12 scoops, a 1-minute Final Test of mixed facts earns a topping and completes the subject. 12 scoops on a cone = real ice cream!
         </p>
       )}
 
@@ -51,7 +52,7 @@ export default function Grownups({ kids, firstRun: firstRunProp, onAdd, onRename
                   <input className="text-input slim" defaultValue={k.name} onBlur={(e) => e.target.value.trim() && onRename(k.id, e.target.value.trim())} />
                 </td>
                 {SUBJECT_ORDER.map((id) => (
-                  <td key={id}>{k.progress[id].scoops.length} / {TOTAL_LEVELS}</td>
+                  <td key={id}>{k.progress[id].scoops.length} / {TOTAL_LEVELS}{k.progress[id].topping ? ' ⭐ done' : ''}</td>
                 ))}
                 <td>{lockedList(k) || <span className="muted">none</span>}</td>
                 <td className="actions">

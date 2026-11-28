@@ -23,12 +23,13 @@ export default function KidSubjects({ kid, onChoose, onOpenChart }) {
                 <Cone
                   scoops={coneScoops(id, subj)}
                   next={subj.scoops.length < TOTAL_LEVELS && subj.scoops.length > 0 ? '?' : null}
-                  cherry={subj.scoops.length >= TOTAL_LEVELS}
+                  topping={subj.topping}
                   style={{ height: 190 }}
                 />
                 <span className="meter"><span style={{ width: `${pct}%` }} /></span>
                 <span className="subject-msg">({progressMessage(subj, s.name)})</span>
                 {subj.pending && <span className="pill">🍦 A scoop is waiting for a flavor!</span>}
+                {subj.pendingTopping && <span className="pill">🏆 Pick your topping!</span>}
               </button>
               <button className="btn ghost small" onClick={() => onOpenChart(id)}>📊 {s.name} chart</button>
             </div>
